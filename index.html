@@ -465,6 +465,10 @@ button.ball{position:absolute;width:62px;height:62px;border-radius:50%;
 
 /* おさんぽ がめんの いりぐち */
 .mini-btn .sub{display:block;font-size:11.5px;opacity:.95;margin-top:2px;}
+.mini-sec{text-align:center;font-size:15px;color:var(--purple-deep);font-weight:bold;margin:0 0 6px;}
+.mini-sec .sub{display:block;font-size:11.5px;font-weight:normal;color:var(--ink-soft);margin-top:1px;}
+.mini-lv{display:flex;gap:6px;}
+.mini-lv .btn{flex:1 1 0;min-width:0;margin:0;padding:10px 2px;font-size:13px;}
 /* ===== クレーンゲーム ===== */
 .cr-tabs{display:flex;gap:4px;margin:0 0 6px;}
 .cr-tabs button{flex:1;min-width:0;font:inherit;font-size:11px;white-space:nowrap;letter-spacing:-.5px;font-weight:bold;color:var(--purple-deep);
@@ -1278,8 +1282,15 @@ input[type=text]:focus{outline:none;border-color:var(--pink);
 
   <div class="win gold-win" id="mini-win">
     <span class="win-title">ミニゲーム</span>
-    <button class="btn gold mini-btn" id="btn-catch">🎾 ボールキャッチ
-      <span class="sub">おちてくる ボールから こたえを タップ！</span></button>
+    <div class="mini-sec">🎾 ボールキャッチ
+      <span class="sub">おちてくる ボールから こたえを タップ！</span></div>
+    <div class="mini-lv" id="mini-lv">
+      <button type="button" class="btn gold small" data-m="e">かんたん</button>
+      <button type="button" class="btn gold small" data-m="n">ふつう</button>
+      <button type="button" class="btn gold small" data-m="h">むずかしい</button>
+    </div>
+    <button class="btn gold mini-btn" id="btn-catch-m" data-m="m" style="margin-top:8px">✖ かけ算（くく）
+      <span class="sub">1×1 〜 9×9 の こたえを タップ！</span></button>
     <p class="mini-best" id="mini-best"></p>
     <button class="btn gold mini-btn hidden" id="btn-crane">🧸 クレーンゲーム
       <span class="sub">ぬいぐるみを ゲットしよう！</span></button>
@@ -1417,7 +1428,7 @@ input[type=text]:focus{outline:none;border-color:var(--pink);
 <section id="screen-catch" class="screen hidden">
   <div class="status">
     <div class="who" style="flex:1">
-      <span class="nm">🎾 ボールキャッチ</span>
+      <span class="nm" id="catch-ttl">🎾 ボールキャッチ</span>
       <div style="margin:2px 0 0">
         <div class="gauge-cap"><span>のこり じかん</span><span id="catch-time">30びょう</span></div>
         <div class="gauge"><i id="catch-time-bar"></i></div>
@@ -1813,10 +1824,22 @@ var CATCH_LANES    = [0.18, 0.5, 0.82];   // ボールが おちて くる よ�
 /* はやさは「1びょうで なんpx」ではなく「うえから したまで なんびょうで おちるか」で
    きめる。そうしないと がめんの たかさで むずかしさが かわって しまい、
    たてに ながい タブレットでは おちるのに 10びょう かかって ゲームに ならない。 */
-var CATCH_FALL0    = 5500;  // はじめの おちきる じかん（ミリびょう）
-var CATCH_FALL_MIN = 3000;  // いちばん はやい ときの じかん
-var CATCH_FALL_DEC = 70;    // 1こ キャッチ するごとに みじかく なる ぶん
-var CATCH_STEP     = 6;     // なんこ とったら もんだいを むずかしく するか
+/* あそびかた（むずかしさ）。ふつう＝もとからの せってい。
+   fall0   はじめの おちきる じかん（ミリびょう）
+   fallMin いちばん はやい ときの じかん
+   dec     1こ キャッチ するごとに みじかく なる ぶん
+   step    なんこ とったら もんだいを むずかしく するか
+   from    さいしょの コース（0＝はじまりの にわ）
+   cap     いちばん むずかしい コース（まだ あけて いない コースは ださない）
+   best    ハイスコアを しまう セーブの なまえ
+   mul     かけ算（くく）。むずかしさは なし。1×1〜9×9 を ランダムに だす
+           （おちる はやさは ふつうと おなじ） */
+var CATCH_MODES = {
+  e: { name:'かんたん',   fall0:7500, fallMin:4800, dec:50, step:8, from:0, cap:1, best:'catchBestE' },
+  n: { name:'ふつう',     fall0:5500, fallMin:3000, dec:70, step:6, from:0, cap:99, best:'catchBest' },
+  h: { name:'むずかしい', fall0:4200, fallMin:2200, dec:80, step:4, from:1, cap:99, best:'catchBestH' },
+  m: { name:'かけ算',     fall0:5500, fallMin:3000, dec:70, step:6, from:0, cap:0,  best:'catchBestK', mul:true }
+};
 var CATCH_AFF_PER  = 3;     // なんこで なつき度 1
 var CATCH_AFF_MAX  = 6;     // 1かいで もらえる なつき度の さいだい
 
@@ -2190,7 +2213,10 @@ function defaultSave(){
     missLog : {},      /* もんだい key -> { 'YYYY-MM-DD': まちがえた かいすう }（14日ぶん） */
     askTotal: {},      /* もんだい key -> これまでに でた かいすう（askSince から） */
     askSince: '',      /* でた かいすうを かぞえはじめた日 */
-    catchBest: 0,      /* ボールキャッチの ハイスコア */
+    catchBest: 0,      /* ボールキャッチの ハイスコア（ふつう） */
+    catchBestE: 0,     /* かんたん */
+    catchBestH: 0,     /* むずかしい */
+    catchBestK: 0,     /* かけ算 */
     plush   : {},      /* ぬいぐるみ id -> こすう（クレーンゲーム） */
     craneD  : '',      /* チケットを かぞえた日 */
     craneGot: 0,       /* きょう もらった チケット（ぜんぶ あわせて CRANE_MAX まいまで） */
@@ -2367,6 +2393,9 @@ function loadSave(){
       if(s.mistakes.hasOwnProperty(qk) && s.mistakes[qk] > 0 && !s.missTotal[qk]) s.missTotal[qk] = s.mistakes[qk]|0;
     }
     if(typeof d.catchBest === 'number') s.catchBest = Math.max(0, d.catchBest|0);
+    if(typeof d.catchBestE === 'number') s.catchBestE = Math.max(0, d.catchBestE|0);
+    if(typeof d.catchBestH === 'number') s.catchBestH = Math.max(0, d.catchBestH|0);
+    if(typeof d.catchBestK === 'number') s.catchBestK = Math.max(0, d.catchBestK|0);
     if(d.plush && typeof d.plush === 'object'){
       for(var pk in d.plush){
         if(d.plush.hasOwnProperty(pk) && d.plush[pk] > 0 && plushById(pk)){
@@ -4943,8 +4972,14 @@ function renderMap(){
   $('plush-win').classList.toggle('hidden', plushCount() === 0);
   renderPlushRow();
 
-  $('mini-best').innerHTML = save.catchBest > 0
-    ? 'さいこう きろく <b>' + save.catchBest + '</b>こ'
+  var mb = '', mk;
+  for(mk in CATCH_MODES){
+    if(CATCH_MODES.hasOwnProperty(mk) && save[CATCH_MODES[mk].best] > 0){
+      mb += (mb ? '　' : '') + CATCH_MODES[mk].name + ' <b>' + save[CATCH_MODES[mk].best] + '</b>';
+    }
+  }
+  $('mini-best').innerHTML = mb
+    ? 'さいこう きろく（こ）　' + mb
     : '♥は へらないよ。きらくに あそんでね！';
 
   /* コースボタン */
@@ -5757,14 +5792,41 @@ $('btn-back-map').addEventListener('click', function(){ sfxTap(); gotoMap(); });
    ♥ は へらない。きぶんてんかん と、あたまの たいそう用。
    ========================================================= */
 var cg = { on:false, score:0, miss:0, endAt:0, leftPaused:0, raf:0,
-           balls:[], q:null, gained:0 };
+           balls:[], q:null, gained:0, mode:'n', m:CATCH_MODES.n };
 
 /* とった かずで もんだいを むずかしく する。
    ただし まだ あけて いない コースは ださない。 */
 function catchCourse(score){
-  var un = [], i;
-  for(i = 0; i < COURSES.length; i++){ if(isUnlocked(i)) un.push(COURSES[i]); }
-  return un[Math.min(un.length - 1, Math.floor(score / CATCH_STEP))];
+  var last = 0, i, top, lo;
+  for(i = 0; i < COURSES.length; i++){ if(isUnlocked(i)) last = i; }
+  top = Math.min(cg.m.cap, last);
+  lo  = Math.min(cg.m.from, top);
+  return COURSES[Math.min(top, lo + Math.floor(score / cg.m.step))];
+}
+
+/* かけ算：1×1〜9×9。つづけて おなじ もんだいは さける */
+function catchMulQuestion(){
+  var a, b, tries = 0;
+  do{
+    a = rnd(1, 9); b = rnd(1, 9); tries++;
+  }while(cg.q && cg.q.mul && cg.q.a === a && cg.q.b === b && tries < 10);
+  return { a:a, b:b, ans:a * b, mul:true, choices:makeMulChoices(a, b) };
+}
+/* まちがえやすい 「となりの だん」の こたえを まぜる（7×8 に 7×7 や 8×8 など） */
+function makeMulChoices(a, b){
+  var ans = a * b, near = [(a + 1) * b, (a - 1) * b, a * (b + 1), a * (b - 1), ans + 1, ans - 1, ans + 2, ans - 2],
+      pool = {}, list = [ans], i, v, guard = 0;
+  pool[ans] = true;
+  while(list.length < 3 && guard++ < 100){
+    v = near[Math.floor(Math.random() * near.length)];
+    if(v > 0 && !pool[v]){ pool[v] = true; list.push(v); }
+  }
+  v = ans + 3;
+  while(list.length < 3){ if(!pool[v]){ pool[v] = true; list.push(v); } v++; }
+  for(i = list.length - 1; i > 0; i--){
+    var j = Math.floor(Math.random() * (i + 1)), t = list[i]; list[i] = list[j]; list[j] = t;
+  }
+  return list;
 }
 
 function catchClearBalls(){
@@ -5778,16 +5840,16 @@ function catchClearBalls(){
 /* あたらしい もんだいと、3つの ボールを だす */
 function catchNextQ(){
   catchClearBalls();
-  var q = makeQuestion(catchCourse(cg.score));
+  var q = cg.m.mul ? catchMulQuestion() : makeQuestion(catchCourse(cg.score));
   cg.q = q;
-  $('catch-q').innerHTML = q.a + ' ＋ ' + q.b + ' ＝ ？';
+  $('catch-q').innerHTML = q.a + (cg.m.mul ? ' × ' : ' ＋ ') + q.b + ' ＝ ？';
 
   var area = $('catch-area'), w = area.clientWidth;
   var vals = q.choices.slice(), i, b, el;
   /* はやさは もんだいごとに きめて ボールに もたせる。
      いちを「たった じかん」から けいさん するので、
      えがくのが 間引かれても ゲームの はやさは かわらない。 */
-  var fall = Math.max(CATCH_FALL_MIN, CATCH_FALL0 - cg.score * CATCH_FALL_DEC);
+  var fall = Math.max(cg.m.fallMin, cg.m.fall0 - cg.score * cg.m.dec);
   var spd  = (area.clientHeight + 70) / fall;   /* px / ミリびょう */
   var t0 = performance.now();
   for(i = 0; i < CATCH_LANES.length && i < vals.length; i++){
@@ -5867,7 +5929,11 @@ function catchTick(){
   cg.raf = requestAnimationFrame(catchTick);
 }
 
-function catchStart(){
+function catchStart(mode){
+  if(mode && CATCH_MODES.hasOwnProperty(mode)) cg.mode = mode;
+  cg.m = CATCH_MODES[cg.mode] || CATCH_MODES.n;
+  cg.q = null;
+  $('catch-ttl').textContent = cg.m.mul ? '✖ かけ算キャッチ' : '🎾 ボールキャッチ（' + cg.m.name + '）';
   cg.on = true; cg.score = 0; cg.miss = 0;
   cg.endAt = performance.now() + CATCH_SEC * 1000;
   cg.leftPaused = 0; cg.gained = 0;
@@ -5900,21 +5966,21 @@ function catchEnd(){
 
   /* とった かずに おうじて なつき度。まちがえても へらない */
   cg.gained = Math.min(CATCH_AFF_MAX, Math.floor(cg.score / CATCH_AFF_PER));
-  var lv = 0, best = cg.score > save.catchBest;
+  var lv = 0, bk = cg.m.best, best = cg.score > (save[bk] || 0);
   if(cg.gained > 0){
     pet().affection += cg.gained;
     while(pet().affection >= AFFECTION_MAX){
       pet().affection -= AFFECTION_MAX; pet().level++; lv++;
     }
   }
-  if(best) save.catchBest = cg.score;
+  if(best) save[bk] = cg.score;
   writeSave();
 
   $('catch-over-ttl').textContent = best ? '★ ハイスコア こうしん！ ★' : 'おわり！';
   $('catch-over-body').innerHTML =
     '<b>' + cg.score + '</b>こ キャッチ！' +
     (best ? '<br><span class="newrec">これまでの さいこう きろく！</span>'
-          : '<br><span class="tiny">さいこう きろくは ' + save.catchBest + 'こ</span>') +
+          : '<br><span class="tiny">さいこう きろくは ' + save[bk] + 'こ</span>') +
     (cg.gained > 0
       ? '<br>なつき度が <b>＋' + cg.gained + '</b>'
       : '<br><span class="tiny">3こ キャッチすると なつき度が ふえるよ</span>') +
@@ -5929,7 +5995,12 @@ $('btn-weak').addEventListener('click', function(){
   sfxTap();
   startRun('weak');
 });
-$('btn-catch').addEventListener('click', function(){ sfxTap(); catchStart(); });
+/* むずかしさ・かけ算の ボタン（data-m） */
+$('mini-win').addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('button[data-m]') : null;
+  if(!b) return;
+  sfxTap(); catchStart(b.getAttribute('data-m'));
+});
 $('btn-catch-again').addEventListener('click', function(){ sfxTap(); catchStart(); });
 $('btn-catch-quit').addEventListener('click', function(){ sfxTap(); catchStop(); gotoMap(); });
 $('btn-catch-back').addEventListener('click', function(){ sfxTap(); catchStop(); gotoMap(); });
