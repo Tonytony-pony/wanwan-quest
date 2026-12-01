@@ -1832,16 +1832,16 @@ var CATCH_LANES    = [0.18, 0.5, 0.82];   // ボールが おちて くる よ�
    from    さいしょの コース（0＝はじまりの にわ）
    cap     いちばん むずかしい コース（まだ あけて いない コースは ださない）
    best    ハイスコアを しまう セーブの なまえ
+   affPer  なんこで なつき度 1（すくないほど たくさん もらえる）
+   affMax  1かいで もらえる なつき度の さいだい
    mul     かけ算（くく）。むずかしさは なし。1×1〜9×9 を ランダムに だす
            （おちる はやさは ふつうと おなじ） */
 var CATCH_MODES = {
-  e: { name:'かんたん',   fall0:7500, fallMin:4800, dec:50, step:8, from:0, cap:1, best:'catchBestE' },
-  n: { name:'ふつう',     fall0:5500, fallMin:3000, dec:70, step:6, from:0, cap:99, best:'catchBest' },
-  h: { name:'むずかしい', fall0:4200, fallMin:2200, dec:80, step:4, from:1, cap:99, best:'catchBestH' },
-  m: { name:'かけ算',     fall0:5500, fallMin:3000, dec:70, step:6, from:0, cap:0,  best:'catchBestK', mul:true }
+  e: { name:'かんたん',   fall0:7500, fallMin:4800, dec:50, step:8, from:0, cap:1, best:'catchBestE', affPer:4, affMax:4 },
+  n: { name:'ふつう',     fall0:5500, fallMin:3000, dec:70, step:6, from:0, cap:99, best:'catchBest', affPer:3, affMax:6 },
+  h: { name:'むずかしい', fall0:4200, fallMin:2200, dec:80, step:4, from:1, cap:99, best:'catchBestH', affPer:3, affMax:6 },
+  m: { name:'かけ算',     fall0:5500, fallMin:3000, dec:70, step:6, from:0, cap:0,  best:'catchBestK', mul:true, affPer:2, affMax:8 }
 };
-var CATCH_AFF_PER  = 3;     // なんこで なつき度 1
-var CATCH_AFF_MAX  = 6;     // 1かいで もらえる なつき度の さいだい
 
 var HOUSE_HEART = 1;    // いぬ小屋: はじめの ♥ を ふやす かず
 var BALL_STREAK = 3;    // ボール: なんもん つづけて せいかいで ボーナスか
@@ -5965,7 +5965,7 @@ function catchEnd(){
   $('catch-time-bar').style.width = '0%';
 
   /* とった かずに おうじて なつき度。まちがえても へらない */
-  cg.gained = Math.min(CATCH_AFF_MAX, Math.floor(cg.score / CATCH_AFF_PER));
+  cg.gained = Math.min(cg.m.affMax, Math.floor(cg.score / cg.m.affPer));
   var lv = 0, bk = cg.m.best, best = cg.score > (save[bk] || 0);
   if(cg.gained > 0){
     pet().affection += cg.gained;
@@ -5983,7 +5983,7 @@ function catchEnd(){
           : '<br><span class="tiny">さいこう きろくは ' + save[bk] + 'こ</span>') +
     (cg.gained > 0
       ? '<br>なつき度が <b>＋' + cg.gained + '</b>'
-      : '<br><span class="tiny">3こ キャッチすると なつき度が ふえるよ</span>') +
+      : '<br><span class="tiny">' + cg.m.affPer + 'こ キャッチすると なつき度が ふえるよ</span>') +
     (lv > 0 ? '<br>✧ ' + esc(dogN()) + 'が おおきく なった！ ✧' : '');
 
   if(best) sfxLevel(); else sfxTap();
