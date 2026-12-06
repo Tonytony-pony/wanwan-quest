@@ -488,8 +488,10 @@ button.ball{position:absolute;width:62px;height:62px;border-radius:50%;
 .cr-set .g i{display:block;position:relative;aspect-ratio:1;font-style:normal;}
 .cr-set .g img{width:100%;height:100%;object-fit:contain;display:block;}
 .cr-set .g i:not(.own) img{filter:brightness(0) opacity(.22);}
-.cr-set .g i.own::after{content:'';position:absolute;right:0;bottom:0;width:7px;height:7px;border-radius:50%;
-  background:#ff7bb0;box-shadow:0 0 0 1.5px #fff;}
+/* もっている こすうを ちいさく（みぎした） */
+.cr-set .g i.own::after{content:attr(data-n);position:absolute;right:-1px;bottom:-1px;min-width:11px;height:11px;
+  padding:0 2px;box-sizing:border-box;border-radius:6px;text-align:center;font-size:8px;line-height:11px;font-weight:bold;
+  color:#fff;background:#ff7bb0;box-shadow:0 0 0 1px #fff;}
 /* スマホ：きかいの たかさを なるべく へらさない ように 1ぎょうに ちぢめる
    （セットの なまえは はぶき、「3/12」だけ みぎに） */
 @media (max-width:599px){
@@ -501,6 +503,7 @@ button.ball{position:absolute;width:62px;height:62px;border-radius:50%;
 /* たかい がめん（タブレット）では 6れつ×2だんで おおきく */
 @media (min-width:600px) and (min-height:900px){
   .cr-set .g{grid-template-columns:repeat(6,1fr);gap:3px 6px;padding:0 4px;}
+  .cr-set .g i.own::after{min-width:15px;height:15px;line-height:15px;font-size:11px;border-radius:8px;}
   .cr-set .h{font-size:14px;margin-bottom:4px;}
 }
 /* タブレット（よこ はばが ひろくて、たかい がめん）だけ、うえの あきを おさえる。
@@ -2172,7 +2175,7 @@ var COURSES = [
     gen:function(){ return [rnd(10,99), rnd(1,9)]; }
   },
   {
-    id:'mountain', name:'でんせつの やま', sub:'2けた ＋ 2けた', mark:'⛰',
+    id:'mountain', name:'でんせつの やま', sub:'2けた ＋ 2けた（まちがえても ♥ は へらない）', mark:'⛰',
     gen:function(){ return [rnd(10,99), rnd(10,99)]; }
   }
 ];
@@ -3491,9 +3494,13 @@ function crLeftOf(c){ return save.tk[c] || 0; }
 
 /* ならべる 3たいを えらぶ。まだ もって いない ものを ゆうせん。
    いま あつめて いる セットの ぬいぐるみ だけ。 */
+/* 「でんせつ」以外の 3コースは、もって いる いない に かかわらず セットの ぜんぶから
+   かんぜんに ランダム（おなじ ものばかりに ならない）。でんせつは これまでどおり。 */
+function crFullRandom(si){ return PLUSH_SETS[si].c !== 'mountain'; }
 function crPick(si){
   var yet = [], own = [], i, p;
-  var all = plushOfSet(si === undefined ? crSet() : si);
+  if(si === undefined) si = crSet();
+  var all = plushOfSet(si);
   for(i = 0; i < all.length; i++){
     p = all[i];
     (save.plush[p.id] > 0 ? own : yet).push(p);
@@ -3504,7 +3511,7 @@ function crPick(si){
     }
     return a;
   }
-  var pool = shuffle(yet).concat(shuffle(own));
+  var pool = crFullRandom(si) ? shuffle(all.slice()) : shuffle(yet).concat(shuffle(own));
   var out = [];
   for(i = 0; i < 3; i++) out.push(pool[i % pool.length]);
   return out;
@@ -3640,13 +3647,17 @@ function crMakeTilt(){
    まだ もって いない ものを ゆうせん する。 */
 function crPickOne(now, si){
   var yet = [], own = [], i, p;
-  var all = plushOfSet(si === undefined ? crSet() : si);
+  if(si === undefined) si = crSet();
+  var all = plushOfSet(si);
   for(i = 0; i < all.length; i++){
     p = all[i];
     if(now && now.indexOf(p) >= 0) continue;
     (save.plush[p.id] > 0 ? own : yet).push(p);
   }
-  var pool = yet.length ? yet : (own.length ? own : all);
+  /* 3コースは ならんで いない ものから かんぜんランダム */
+  var pool = crFullRandom(si) ? yet.concat(own)
+           : (yet.length ? yet : (own.length ? own : all));
+  if(!pool.length) pool = all;
   return pool[rnd(0, pool.length - 1)];
 }
 
@@ -4103,7 +4114,7 @@ function crSetStrip(){
   var si = crSet(), list = plushOfSet(si), i, p, own, n = 0, key = si + ':', h = '';
   for(i = 0; i < list.length; i++){
     own = save.plush[list[i].id] > 0; if(own) n++;
-    key += own ? '1' : '0';
+    key += (own ? save.plush[list[i].id] : 0) + ',';
   }
   if(key === crSetKey) return;
   crSetKey = key;
@@ -4111,7 +4122,7 @@ function crSetStrip(){
       list.length + '</span></div><div class="g">';
   for(i = 0; i < list.length; i++){
     p = list[i]; own = save.plush[p.id] > 0;
-    h += '<i' + (own ? ' class="own"' : '') + ' title="' + (own ? esc(p.name) : '？') + '">' +
+    h += '<i' + (own ? ' class="own" data-n="' + (save.plush[p.id] | 0) + '"' : '') + ' title="' + (own ? esc(p.name) : '？') + '">' +
          '<img src="img/plush_' + p.id + '.png" alt=""></i>';
   }
   $('cr-set').innerHTML = h + '</div>';
@@ -5076,6 +5087,7 @@ function startRun(courseId){
     ng       : 0,
     hearts   : HEART_START + (hasItem('house', pet().level) ? HOUSE_HEART : 0),
     guard    : hasItem('bowl', pet().level) ? 1 : 0,  /* ごはんの おまもり */
+    safe     : (courseId === 'mountain'),             /* でんせつの やま：まちがえても ♥ は へらない */
     streak   : 0,                                     /* れんぞく せいかい */
     bonus    : 0,                                     /* ボールで もらった ♥ */
     levelUps : 0,
@@ -5166,7 +5178,7 @@ function renderHearts(mode, broke){
   $('quiz-heart-num').textContent = '♥ ' + run.hearts + ' こ';
 
   var warn = $('quiz-heart-warn');
-  if(run.hearts < ((run && run.down) || HEART_DOWN) && !run.dead){
+  if(run.hearts < ((run && run.down) || HEART_DOWN) && !run.dead && !run.safe){
     warn.textContent = 'あぶない！ つぎ まちがえると ' + dogN() + 'が いって しまう';
     warn.classList.remove('hidden');
   }else{
@@ -5307,16 +5319,24 @@ function answer(value, btnEl){
     $('quiz-fx').innerHTML = '';       /* せいかいの ♥ を けす */
 
     /* ごはんの おさら: 1かいだけ ♥が われるのを ふせぐ */
-    if(run.guard > 0){
-      run.guard--;
+    if(run.safe || run.guard > 0){
       voice('ng', 0.05);        /* まちがえては いるので しょんぼり */
       renderHearts(null, 0);
       $('quiz-dog').innerHTML = dogPic(petArt(), 'idle');
-      popFx($('quiz-fx'), '🍖✧', 3);
-      msg = '<p class="bad">ざんねん… こたえは <b>' + q.ans + '</b> だよ。</p>' +
-            '<p class="tiny"><img class="inline-item" src="img/bowl.png" alt="">' +
-            'でも ごはんを たべたから、♥は われなかった！<br>' +
-            'つぎは ふせげないよ。きを つけてね。</p>';
+      if(run.safe){
+        /* でんせつの やま：まちがえても ♥ は へらない（ごはんの おまもりも へらさない） */
+        popFx($('quiz-fx'), '✧', 3);
+        msg = '<p class="bad">ざんねん… こたえは <b>' + q.ans + '</b> だよ。</p>' +
+              '<p class="tiny">でんせつの やまは まちがえても ♥ は へらないよ！<br>' +
+              'のこり <b>♥ ' + run.hearts + 'こ</b></p>';
+      }else{
+        run.guard--;
+        popFx($('quiz-fx'), '🍖✧', 3);
+        msg = '<p class="bad">ざんねん… こたえは <b>' + q.ans + '</b> だよ。</p>' +
+              '<p class="tiny"><img class="inline-item" src="img/bowl.png" alt="">' +
+              'でも ごはんを たべたから、♥は われなかった！<br>' +
+              'つぎは ふせげないよ。きを つけてね。</p>';
+      }
       writeSave();
       $('quiz-wintitle').textContent = 'セーフ！';
       $('quiz-msg').innerHTML = msg;
