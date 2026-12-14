@@ -929,6 +929,12 @@ input[type=text]:focus{outline:none;border-color:var(--pink);
 .heart-warn{font-size:12px;color:#fff;background:var(--bad);border-radius:8px;
   padding:1px 8px;margin-top:3px;text-align:center;animation:pulse .6s infinite alternate;}
 @keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.4)}}
+.legend-goal{text-align:center;font-size:16px;font-weight:bold;color:#7a4a00;line-height:1.35;
+  background:linear-gradient(180deg,#fff6c9,var(--gold));border:3px solid #b98c00;border-radius:12px;
+  padding:5px 8px;margin:4px 0 6px;box-shadow:0 3px 0 #b98c00;animation:legendGlow 1.1s infinite alternate;}
+.legend-goal .tiny{font-size:11px;font-weight:normal;}
+.legend-goal.lost{background:#f1eef3;border-color:#c9bfd0;color:#7b6d86;box-shadow:none;animation:none;}
+@keyframes legendGlow{from{filter:brightness(1);transform:scale(1)}to{filter:brightness(1.12);transform:scale(1.03)}}
 .heart-result{text-align:center;border:3px dashed var(--pink);border-radius:12px;
   background:#fff4f9;padding:8px 6px 6px;margin:8px 0;}
 .heart-result .hearts{justify-content:center;font-size:22px;}
@@ -1334,6 +1340,8 @@ input[type=text]:focus{outline:none;border-color:var(--pink);
       </div>
     </div>
   </div>
+
+  <div class="legend-goal hidden" id="quiz-legend"></div>
 
   <div class="dog-stage">
     <div id="quiz-dog"></div>
@@ -3416,6 +3424,21 @@ function tkTotal(){
 }
 /* おさんぽを おえた ときに よぶ。ゲームオーバーでは よばない。
    c の チケットを 1まい。もらえたら true */
+/* ぼうけんの こうえんを ぜんもん せいかい すると、でんせつチケットを 1まい おまけ。
+   1日の じょうげん（CRANE_MAX）には かぞえない */
+var LEGEND_BONUS_COURSE = 'park';
+function renderLegendGoal(){
+  var el = $('quiz-legend');
+  if(!run || run.courseId !== LEGEND_BONUS_COURSE){ el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  if(run.ng === 0){
+    el.classList.remove('lost');
+    el.innerHTML = '★🎫 ぜんもん せいかい したら、<br>でんせつチケットが もらえるよ！ 🎫★';
+  }else{
+    el.classList.add('lost');
+    el.innerHTML = 'こんかいは でんせつチケットは なし…<br><span class="tiny">つぎは ぜんもん せいかいを めざそう！</span>';
+  }
+}
 function craneEarn(c, perfect){
   if(tkTodayLeft() <= 0) return false;
   if((save.tk[c] || 0) >= TK_MAX) return false;
@@ -5108,6 +5131,7 @@ function startRun(courseId){
   $('quiz-course').textContent = courseById(courseId).name;
   $('quiz-dogname').textContent = dogLabel();
   $('quiz-dog').innerHTML = dogPic(petArt(), 'idle');
+  renderLegendGoal();
   show('quiz');
   nextQuestion();
 }
@@ -5302,6 +5326,7 @@ function answer(value, btnEl){
   }else{
     /* ------- ふせいかい ------- */
     run.ng++;
+    renderLegendGoal();
     save.totalNg++;
     recordAnswer(q.key, false);
     save.mistakes[q.key] = (save.mistakes[q.key] || 0) + 1;
@@ -5530,6 +5555,12 @@ function finishRun(){
   }else if(craneEarn(course.id, run.ng === 0)){
     run.tk = course.id;
   }
+  /* ぼうけんの こうえんを ぜんもん せいかい → でんせつチケット おまけ */
+  run.legend = false;
+  if(run.courseId === LEGEND_BONUS_COURSE && run.ng === 0 && (save.tk.mountain || 0) < TK_MAX){
+    save.tk.mountain = (save.tk.mountain || 0) + 1;
+    run.legend = true;
+  }
   run.newSets = plushNewlyOpen(openBefore);
 
   /* いぬが たからものを ひろって くる。ぜんもん せいかいなら もう 1こ。
@@ -5624,6 +5655,12 @@ function finishRun(){
   }else if(!isWeak){
     run.banner += '<div class="banner"><span class="tiny">きょうの チケットは もう ' + CRANE_MAX +
                   'まい もらったよ。また あした！</span></div>';
+  }
+  if(run.legend){
+    run.banner += '<div class="banner legend-goal">★🎫 でんせつチケットを 1まい もらった！ 🎫★<br>' +
+                  '<span class="tiny">ぼうけんの こうえんで ぜんもん せいかいの ごほうび（いま ' + save.tk.mountain + 'まい）' +
+                  (save.cleared.mountain ? '' : '<br>でんせつの やまを クリアすると クレーンゲームで つかえるよ') +
+                  '</span></div>';
   }
   for(var nsi = 0; nsi < run.newSets.length; nsi++){
     var nset = PLUSH_SETS[run.newSets[nsi]], nti = tkInfo(nset.c);
