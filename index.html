@@ -1604,7 +1604,7 @@ input[type=text]:focus{outline:none;border-color:var(--pink);
         <button class="btn small purple" id="bk-admin">かんりしゃ モードに する</button>
       </div>
       <p class="note" style="margin:6px 0 0">いぬ（レベル 1・4・9・14・19・24・29・34・39）と、4しゅるいの チケット 99まいずつ、
-        ずかん（ほとんど 100こ）を セットします。いまの データは かわります。</p>
+        ずかん（ほとんど 100こ）、おさんぽコース ぜんぶ クリア、ぬいぐるみ コンプリートを セットします。いまの データは かわります。</p>
     </div>
 
     <div class="bk-sec">
@@ -6450,6 +6450,12 @@ $('bk-admin').addEventListener('click', function(){
     };
   }
   if(!save.dogs[save.current]) save.current = BREEDS[0].id;
+  /* おさんぽコースを ぜんぶ クリアずみに する */
+  for(i = 0; i < COURSES.length; i++) save.cleared[COURSES[i].id] = true;
+  /* ぬいぐるみを ぜんぶ 1こずつ（もって いる ものは そのまま） */
+  for(i = 0; i < PLUSHES.length; i++){
+    if(!(save.plush[PLUSHES[i].id] > 0)) save.plush[PLUSHES[i].id] = 1;
+  }
   for(i = 0; i < TICKETS.length; i++) save.tk[TICKETS[i].c] = TK_MAX;
   save.craneD = dkey(); save.craneGot = 99;
   /* ほし なし（ふつう）の アイテムを 1つだけ のこして、あとは 100こ */
@@ -6458,7 +6464,7 @@ $('bk-admin').addEventListener('click', function(){
     if(!skipped && RARITY[t.r].star === ''){ skipped = true; delete save.found[t.id]; continue; }
     save.found[t.id] = 100;
   }
-  writeSave(); renderMap();
+  writeSave(); renderMap(); renderPlushList();
   bkMsg('かんりしゃ モードに しました。', 'ok');
 });
 $('btn-grown').addEventListener('click', function(){ sfxTap(); openBackup(); });
