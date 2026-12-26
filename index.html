@@ -1002,6 +1002,14 @@ input[type=text]:focus{outline:none;border-color:var(--pink);
   letter-spacing:.05em;line-height:1.25;margin:2px 0 4px;text-shadow:0 2px 0 #ecdcf8;}
 .msg .note{font-size:12.5px;text-align:center;color:#a24d07;background:#fff2d6;
   border:2px dashed #e8a640;border-radius:10px;padding:2px 8px;margin-top:6px;}
+.ten7{display:flex;flex-direction:column;align-items:center;gap:3px;margin:2px 0 6px;}
+.ten7 .tf{display:grid;grid-template-columns:repeat(5,22px);gap:3px;padding:4px;background:#fff;border:2px solid #d9534f;border-radius:6px;}
+.ten7 .tf i{display:block;width:22px;height:22px;border-radius:50%;box-sizing:border-box;}
+.ten7 .tf i.on{background:#d9534f;}
+.ten7 .tf i.rest{border:2px dashed #e0a000;background:#fff8d6;}
+.ten7 .tt{font-size:13px;font-weight:bold;color:#a8322e;}
+.ten7 .tt b{font-size:17px;color:#c07a00;}
+.btn.drill.seven{margin-top:8px;}
 .msg .note.rev{color:#0a5c38;background:#e9fff5;border-color:#5fd6a0;}
 .msg .good{color:var(--good);}
 .msg .bad{color:var(--bad);}
@@ -1375,6 +1383,7 @@ input[type=text]:focus{outline:none;border-color:var(--pink);
     <button type="button" id="cr-tab-park" data-c="park"></button>
     <button type="button" id="cr-tab-forest" data-c="forest"></button>
     <button type="button" id="cr-tab-mountain" data-c="mountain"></button>
+    <button type="button" id="cr-tab-seven" data-c="seven"></button>
   </div>
 
   <div class="cr-set" id="cr-set"></div>
@@ -2194,9 +2203,18 @@ var WEAK_COURSE = {
   id:'weak', name:'にがて とっくんじょう', sub:'まちがえた もんだいだけ', mark:'🎯',
   gen:function(){ return [1, 1]; }
 };
+/* 7の とっくん：○＋7 と 7＋○ だけを まぜて だす とくべつコース。
+   COURSES には いれない（ロックの ならびに はいって しまうため）。
+   はじまりの にわを クリアすると あく。じぶんの チケットと ぬいぐるみの セットが ある。 */
+var SEVEN_COURSE = {
+  id:'seven', name:'7の とっくん', sub:'○＋7 と 7＋○（7は あと 3で 10）', mark:'🐞',
+  gen:function(){ var o = rnd(3, 9); return Math.random() < 0.5 ? [7, o] : [o, 7]; }
+};
+function sevenUnlocked(){ return !!save.cleared.garden; }
 
 function courseById(id){
   if(id === 'weak') return WEAK_COURSE;
+  if(id === 'seven') return SEVEN_COURSE;
   for(var i=0;i<COURSES.length;i++){ if(COURSES[i].id === id) return COURSES[i]; }
   return COURSES[0];
 }
@@ -2232,7 +2250,7 @@ function defaultSave(){
     craneD  : '',      /* チケットを かぞえた日 */
     craneGot: 0,       /* きょう もらった チケット（ぜんぶ あわせて CRANE_MAX まいまで） */
     craneGrip: 0,      /* ぜんもん せいかいの つよい チケット（どの チケットでも つかえる） */
-    tk      : { garden:0, park:0, forest:0, mountain:0 },  /* コースの チケット。日が かわっても きえない */
+    tk      : { garden:0, park:0, forest:0, mountain:0, seven:0 },  /* コースの チケット。日が かわっても きえない */
     perfect : {},      /* コース id -> ぜんもん せいかいの かいすう（セットを あける のに つかう） */
     craneM  : {},      /* ぬいぐるみ id -> はずした かいすう */
     craneS  : {},      /* コース -> れんぞくで はずした かいすう（どの ぬいぐるみでも。とれたら 0） */
@@ -2293,8 +2311,8 @@ function cleanJSON(x){
 }
 
 /* けんしょうに つかう キーの かたち */
-var COURSE_RE = /^(garden|park|forest|mountain|weak)$/;
-var KEY_RE    = /^(garden|park|forest|mountain|weak)\|\d{1,3}\+\d{1,3}$/;   /* にがて もんだいの キー */
+var COURSE_RE = /^(garden|park|forest|mountain|weak|seven)$/;
+var KEY_RE    = /^(garden|park|forest|mountain|weak|seven)\|\d{1,3}\+\d{1,3}$/;   /* にがて もんだいの キー */
 var ID_RE     = /^[A-Za-z0-9_]{1,24}$/;
 var WORD_RE   = /^[a-z]{1,16}$/;
 var DOG_RE    = /^[a-z]{2,20}$/;
@@ -2970,7 +2988,8 @@ var TICKETS = [
   { c:'garden',   tk:'はじまりチケット', set:'はじまりセット', em:'🌷' },
   { c:'park',     tk:'ぼうけんチケット', set:'ぼうけんセット', em:'🌳' },
   { c:'forest',   tk:'むずかしチケット', set:'むずかしセット', em:'🍄' },
-  { c:'mountain', tk:'でんせつチケット', set:'でんせつセット', em:'⛰' }
+  { c:'mountain', tk:'でんせつチケット', set:'でんせつセット', em:'⛰' },
+  { c:'seven',    tk:'7チケット',       set:'7セット',       em:'🐞' }
 ];
 var TK_SETS = 5;                      /* 1つの コースの セットの かず */
 var TK_MAX  = 99;                     /* 1しゅるいの チケットを ためられる かず */
@@ -4234,6 +4253,7 @@ function makeWeakQuestion(){
 /* ひろう たからものの コース。にがて とっくんじょうは 専用の ものを ひろう
    （ほかの コースの ものは でない）。 */
 function treasureCourseFor(courseId){
+  if(courseId === 'seven') return 'weak';   /* 7の とっくんも とっくんの たからもの */
   return courseId;
 }
 
@@ -5038,6 +5058,19 @@ function renderMap(){
       list.appendChild(b);
     })(i);
   }
+  /* 7の とっくん（コースの ならびの したに べつに だす） */
+  var sb = document.createElement('button');
+  sb.className = 'btn drill seven';
+  sb.disabled = !sevenUnlocked();
+  if(sevenUnlocked()){
+    sb.innerHTML = SEVEN_COURSE.mark + ' ' + SEVEN_COURSE.name +
+      '<span class="sub">' + SEVEN_COURSE.sub + '</span>';
+    sb.addEventListener('click', function(){ sfxTap(); startRun('seven'); });
+  }else{
+    sb.innerHTML = '🔒 ' + SEVEN_COURSE.name +
+      '<span class="lock">' + COURSES[0].name + 'を クリアすると あける</span>';
+  }
+  list.appendChild(sb);
 
   /* にがてリスト */
   var weak = allWeakSorted(), ul = $('weak-list');
@@ -5159,6 +5192,7 @@ function nextQuestion(){
   renderHearts(null, 0);
 
   var html = '<div class="q">' + q.a + ' ＋ ' + q.b + ' ＝ ？</div>';
+  if(run.courseId === 'seven') html += sevenHint();
   if(isRev){
     html += '<div class="note rev">おさらいだよ。まちがえても ♥は へらないから、おちついて こたえてね</div>';
   }else if(run.courseId === 'weak'){
@@ -5184,6 +5218,13 @@ function nextQuestion(){
       box.appendChild(b);
     })(q.choices[i]);
   }
+}
+
+/* 7の とっくんの ヒント：10マスに 7こ うまって いて、のこり 3マス */
+function sevenHint(){
+  var h = '<div class="ten7"><span class="tf">', i;
+  for(i = 0; i < 10; i++) h += (i < 7 ? '<i class="on"></i>' : '<i class="rest"></i>');
+  return h + '</span><span class="tt">7は あと <b>3</b>で 10！</span></div>';
 }
 
 /* ♥ を えがく。mode: 'add'=ふえた / 'break'=われた / null=そのまま */
@@ -5536,7 +5577,7 @@ function finishRun(){
   var isWeak = (run.courseId === 'weak');
   var idx = courseIndex(run.courseId);
   /* とっくんじょうは コースの ならびに ないので クリアには しない */
-  var firstClear = !isWeak && !save.cleared[course.id];
+  var firstClear = !isWeak && course.id !== 'seven' && !save.cleared[course.id];
   /* クリアや ぜんもん せいかいで あたらしく でて くる セットを しらべる ため */
   var openBefore = plushOpenMap();
   if(!isWeak) save.cleared[course.id] = true;
@@ -5650,7 +5691,8 @@ function finishRun(){
   if(run.tk){
     var rti = tkInfo(run.tk);
     run.banner += '<div class="banner">🎫 ' + rti.em + ' ' + rti.tk + 'を 1まい もらった！<br>' +
-                  '<span class="tiny">クレーンゲームで ' + rti.set + 'の ぬいぐるみが とれるよ（いま ' +
+                  '<span class="tiny">' + (plushSetsOf(run.tk).length ? 'クレーンゲームで ' + rti.set + 'の ぬいぐるみが とれるよ'
+                                                  : rti.set + 'の ぬいぐるみは じゅんびちゅう。チケットは ためて おけるよ') + '（いま ' +
                   save.tk[run.tk] + 'まい・きょう あと ' + tkTodayLeft() + 'まい）</span></div>';
   }else if(!isWeak){
     run.banner += '<div class="banner"><span class="tiny">きょうの チケットは もう ' + CRANE_MAX +
@@ -6179,10 +6221,10 @@ function weekAsk(key, today){
 
 function dcCourseName(id){
   var n = { garden:'はじまりの庭', park:'冒険の公園', forest:'むずかしの森',
-            mountain:'伝説の山', weak:'にがて特訓場' };
+            mountain:'伝説の山', weak:'にがて特訓場', seven:'7の特訓' };
   return n[id] || id;
 }
-function courseOrder(id){ return id === 'weak' ? 99 : courseIndex(id); }
+function courseOrder(id){ return id === 'weak' ? 99 : id === 'seven' ? 98 : courseIndex(id); }
 
 /* おくる もじを つくる。1つが 1900もじ いない になるように わける */
 function dcBuild(since){
@@ -6452,6 +6494,7 @@ $('bk-admin').addEventListener('click', function(){
   if(!save.dogs[save.current]) save.current = BREEDS[0].id;
   /* おさんぽコースを ぜんぶ クリアずみに する */
   for(i = 0; i < COURSES.length; i++) save.cleared[COURSES[i].id] = true;
+  save.cleared.seven = true;
   /* ぬいぐるみを ぜんぶ 1こずつ（もって いる ものは そのまま） */
   for(i = 0; i < PLUSHES.length; i++){
     if(!(save.plush[PLUSHES[i].id] > 0)) save.plush[PLUSHES[i].id] = 1;
