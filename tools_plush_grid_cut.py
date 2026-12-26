@@ -1,11 +1,14 @@
 import sys, numpy as np
 from PIL import Image
 from scipy import ndimage
+# つかいかた: python tools_plush_grid_cut.py <グリッドの フォルダ> <でる フォルダ> [せっとう じ（P や Q）]
+# グリッドは <フォルダ>/<X>_grid1〜3.png（うさぎ・ひよこ・ぞう・ねこ／ぶた・ぺんぎん・こあら・ぱんだ／うし・きつね・ライオン・ユニコーン）
 src_dir, out_dir = sys.argv[1], sys.argv[2]
+PRE = sys.argv[3] if len(sys.argv) > 3 else 'P'
 groups = [['rabbit','chick','elephant','cat'],['pig','penguin','koala','panda'],['cow','fox','lion','unicorn']]
 for gi, names in enumerate(groups, 1):
-    im = Image.open(f'{src_dir}/P_grid{gi}.png').convert('RGB')
-    a = np.asarray(im).astype(int)
+    im = Image.open(f'{src_dir}/{PRE}_grid{gi}.png').convert('RGB')
+    a = np.asarray(im).astype(np.int16)
     r,g,b = a[...,0],a[...,1],a[...,2]
     bg = (g > 140) & (g > r + 50) & (g > b + 50)
     fg = ndimage.binary_closing(~bg, iterations=3)
@@ -34,5 +37,5 @@ for gi, names in enumerate(groups, 1):
         canvas = Image.new('RGB',(side,side),(0,255,0))
         canvas.paste(crop,((side-crop.size[0])//2,(side-crop.size[1])//2))
         canvas = canvas.resize((1024,1024), Image.LANCZOS)
-        canvas.save(f'{out_dir}/P_{names[q]}.png')
+        canvas.save(f'{out_dir}/{PRE}_{names[q]}.png')
         print(gi, names[q], (x1-x0, y1-y0), int(sizes[L-1]) if False else '')
