@@ -16,7 +16,7 @@
 - `TICKETS` に 7チケット（`save.tk.seven`）、クレーンの タブ `cr-tab-seven`。1日5まいの じょうげんは きょうつう。たからものは とっくんじょうと おなじ（`treasureCourseFor`）
 - ぬいぐるみ：P ななほしの くに（12体）とうろくずみ。のこり Q・R・X・Y は じゅんびちゅう。計画は `7のとっくん_ぬいぐるみ計画.md`（P ななほし→Q たなばた→R ドレミ→X ラッキーセブン→Y しちふくじん）
 - P の絵の作り方：Gemini に 元の絵を 4まい 添付して 2×2 の 1まい（1152×864）で 生成 → 3回で 12体。保存は 画像を クリックして 開いた 編集画面の blob 画像を canvas → `<a download>`（ダウンロードボタンは 編集画面に はいって しまう）
-  - 切り分け＋透過は `tools_make_dog_png.process` を つかわない（細い 触角が けずられて きえる）。みどりの 色で マスクを つくり、`t.despill` と `t.finish` だけ つかった（`python tools_plush_grid_cut.py <グリッドの フォルダ> イラストぬいぐるみ色違い` → `python tools_plush_alpha.py`。いまは P よう。Q いこうは なかの P と 動物の ならびを かえて つかう）
+  - 切り分け＋透過は `tools_make_dog_png.process` を つかわない（細い 触角が けずられて きえる）。みどりの 色で マスクを つくり、`t.despill` と `t.finish` だけ つかった（`python tools_plush_grid_cut.py <グリッドの フォルダ> イラストぬいぐるみ色違い` → `python tools_plush_alpha.py`。いまは P よう。あかは ギラギラ しない ように `soften_red`（C：色相+7°・彩度×0.72・明るさ×0.95）を かけて いる。Q いこうは なかの P と 動物の ならびを かえて つかう）
 - `COURSE_RE`／`KEY_RE` に seven を たした（セーブの よみこみで けされない ように）
 
 ## コースべつ チケット（未コミット・いちばん新しい。下の「ふつう／チケットの だい」の説明は もう古い）
