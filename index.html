@@ -3540,7 +3540,7 @@ function crSet(){ return plushCurSet(cr ? cr.kind : 'garden'); }
 /* その チケットの のこり */
 function crLeftOf(c){ return save.tk[c] || 0; }
 
-/* ならべる 3たいを えらぶ（4つの きかい ぜんぶ おなじ ルール）。
+/* ならべる 3たいを えらぶ（5つの きかい ぜんぶ おなじ ルール。7の とっくんも）。
    いま あつめて いる セットの ぬいぐるみ だけ。
    ・まだ もって いない ものが あれば、3たいの うち 1たいは かならず それ。
    ・のこりは セットの ぜんぶから かんぜんに ランダム（もっている ものも まざる）。
@@ -3550,6 +3550,11 @@ function crShuffle(a){
     var k = rnd(0, j), t = a[j]; a[j] = a[k]; a[k] = t;
   }
   return a;
+}
+/* いまの 3たいが ルールどおりか（まだ もって いない ものが あるなら 1たいは それ） */
+function crSlotsOk(slots, si){
+  for(var i = 0; i < slots.length; i++){ if(!(save.plush[slots[i].id] > 0)) return true; }
+  return plushSetDone(si);
 }
 function crPick(si){
   var yet = [], i, p, out;
@@ -3809,6 +3814,8 @@ function craneStart(kind){
   /* チケットが ちがう きかいは なかみが ちがう ので もちこさない。
      あたらしい セットが でて きた ときも つくりなおす */
   if(crKeep && (crKeep.kind !== kind || crKeep.si !== crSet())) crKeep = null;
+  /* ほかの たんまつで とった ものが とどいて、3たいとも もって いる ものに なったら ならべなおす */
+  if(crKeep && !crSlotsOk(crKeep.slots, crKeep.si)) crKeep = null;
 
   if(!crKeep){
     crMakeHeap();
