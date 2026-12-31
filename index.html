@@ -3540,29 +3540,35 @@ function crSet(){ return plushCurSet(cr ? cr.kind : 'garden'); }
 /* その チケットの のこり */
 function crLeftOf(c){ return save.tk[c] || 0; }
 
-/* ならべる 3たいを えらぶ。まだ もって いない ものを ゆうせん。
-   いま あつめて いる セットの ぬいぐるみ だけ。 */
-/* 「でんせつ」以外の 3コースは、もって いる いない に かかわらず セットの ぜんぶから
-   かんぜんに ランダム（おなじ ものばかりに ならない）。でんせつは これまでどおり。 */
-function crFullRandom(si){ return PLUSH_SETS[si].c !== 'mountain'; }
+/* ならべる 3たいを えらぶ（4つの きかい ぜんぶ おなじ ルール）。
+   いま あつめて いる セットの ぬいぐるみ だけ。
+   ・まだ もって いない ものが あれば、3たいの うち 1たいは かならず それ。
+   ・のこりは セットの ぜんぶから かんぜんに ランダム（もっている ものも まざる）。
+   ・おなじ ものは 2つ ならばない。ならぶ いちも ランダム。 */
+function crShuffle(a){
+  for(var j = a.length - 1; j > 0; j--){
+    var k = rnd(0, j), t = a[j]; a[j] = a[k]; a[k] = t;
+  }
+  return a;
+}
 function crPick(si){
-  var yet = [], own = [], i, p;
+  var yet = [], i, p, out;
   if(si === undefined) si = crSet();
   var all = plushOfSet(si);
   for(i = 0; i < all.length; i++){
     p = all[i];
-    (save.plush[p.id] > 0 ? own : yet).push(p);
+    if(!(save.plush[p.id] > 0)) yet.push(p);
   }
-  function shuffle(a){
-    for(var j = a.length - 1; j > 0; j--){
-      var k = rnd(0, j), t = a[j]; a[j] = a[k]; a[k] = t;
-    }
-    return a;
+  if(yet.length){
+    var first = yet[rnd(0, yet.length - 1)];
+    var rest = [];
+    for(i = 0; i < all.length; i++){ if(all[i] !== first) rest.push(all[i]); }
+    out = [first].concat(crShuffle(rest).slice(0, 2));
+  }else{
+    out = crShuffle(all.slice()).slice(0, 3);     /* ぜんぶ そろって いる（ダブり） */
   }
-  var pool = crFullRandom(si) ? shuffle(all.slice()) : shuffle(yet).concat(shuffle(own));
-  var out = [];
-  for(i = 0; i < 3; i++) out.push(pool[i % pool.length]);
-  return out;
+  while(out.length < 3) out.push(all[rnd(0, all.length - 1)]);   /* ふつうは おこらない */
+  return crShuffle(out);
 }
 
 /* とれるか どうかは アニメの まえに きめる */
@@ -3691,20 +3697,26 @@ function crMakeTilt(){
   return [crOneTilt(), crOneTilt(), crOneTilt()];
 }
 
-/* おぎなう 1たいを えらぶ。いま ならんで いない もので、
-   まだ もって いない ものを ゆうせん する。 */
-function crPickOne(now, si){
-  var yet = [], own = [], i, p;
+/* おぎなう 1たい（とれた ところ）を えらぶ。いま ならんで いない ものから ランダム。
+   ただし のこりの 2たいが どちらも もって いる もので、まだ もって いない ものが
+   あるなら、その 中から えらぶ（3たいの うち 1たいは かならず まだ もって いない もの）。
+   target＝とれた ところの ばんごう。now＝いまの 3たい（とれた ものを ふくむ）。 */
+function crPickOne(now, si, target){
+  var cand = [], yet = [], i, p, otherYet = false;
   if(si === undefined) si = crSet();
   var all = plushOfSet(si);
   for(i = 0; i < all.length; i++){
     p = all[i];
     if(now && now.indexOf(p) >= 0) continue;
-    (save.plush[p.id] > 0 ? own : yet).push(p);
+    cand.push(p);
+    if(!(save.plush[p.id] > 0)) yet.push(p);
   }
-  /* 3コースは ならんで いない ものから かんぜんランダム */
-  var pool = crFullRandom(si) ? yet.concat(own)
-           : (yet.length ? yet : (own.length ? own : all));
+  if(now){
+    for(i = 0; i < now.length; i++){
+      if(i !== target && !(save.plush[now[i].id] > 0)) otherYet = true;
+    }
+  }
+  var pool = (!otherYet && yet.length) ? yet : cand;
   if(!pool.length) pool = all;
   return pool[rnd(0, pool.length - 1)];
 }
@@ -4016,7 +4028,7 @@ function crWin(){
   }
   /* とれた ところにだけ あたらしい ぬいぐるみを 1たい おぎなう。
      のこりの 2たいと 土台は うごかさない。 */
-  crKeep.slots[cr.target] = crPickOne(cr.slots, si);
+  crKeep.slots[cr.target] = crPickOne(cr.slots, si, cr.target);
   crKeep.tilt[cr.target]  = crOneTilt();
   crKeep.xs[cr.target]    = Math.max(CR_SLOT[cr.target],
         CR_CHUTE_R + crHalfW(crPlushH(), crKeep.tilt[cr.target],
